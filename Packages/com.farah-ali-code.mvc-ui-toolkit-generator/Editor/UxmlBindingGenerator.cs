@@ -753,11 +753,18 @@ namespace UxmlMvcGeneratorNs
                     UIDocument rootUxml = GetComponent<UIDocument>();
 
                     if (rootUxml == null)
-                        return;
+                    {{
+                        Debug.Log(""uxml document is null / not selected  mvc generator aborted"");
+                            return;
+                    }}
+                        
 
                     VisualElement rootVisualElement = rootUxml.rootVisualElement;
                     if (rootVisualElement == null)
+                    {{
+                        Debug.Log(""rootVisualElement is null  mvc generator aborted"");
                         return;
+                    }}
 
                     // init controller and data and view of root uxml
                     rootControllerClass = new {NamingConventionHelpers.GetChildControllerTypeName(sectionName)}(rootUxml.rootVisualElement);
