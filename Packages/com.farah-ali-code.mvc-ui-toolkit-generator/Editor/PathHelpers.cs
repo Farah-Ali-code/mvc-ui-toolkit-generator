@@ -34,6 +34,27 @@ static class PathHelpers
             return fileNameToPath;
         }
 
+    public static string ToUnityAssetPath(string fullOrRelativePath)
+    {
+        if (string.IsNullOrWhiteSpace(fullOrRelativePath))
+            return null;
+
+        string normalized = fullOrRelativePath.Replace("\\", "/");
+        if (normalized.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) ||
+            normalized.StartsWith("Packages/", StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized;
+        }
+
+        string dataPath = Application.dataPath.Replace("\\", "/");
+        if (normalized.StartsWith(dataPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Assets" + normalized.Substring(dataPath.Length);
+        }
+
+        return null;
+    }
+
     public static string GetFullPath(string pathFromRootProjectDir)
     {
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -67,7 +88,7 @@ static class PathHelpers
             : Path.GetDirectoryName(filePath);
     }
 
-
+    
     public static Dictionary<string, string> GetFileNameToPath(string rootDirFullPath, string suffix = "Generated.cs")
     {
         var fileNameToPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

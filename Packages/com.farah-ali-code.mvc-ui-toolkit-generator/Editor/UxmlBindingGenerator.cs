@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using UnityEditor.TestTools;
 
 
 //TODO dynamicly in a tree search old generated file to not overwrite code 
@@ -17,6 +18,8 @@ using System.Text.RegularExpressions;
 [assembly: InternalsVisibleTo("FarahAliCode.MvcUiToolkit.Editor.Tests")]
 namespace UxmlMvcGeneratorNs
 {
+
+
     enum MvcType
     {
         Controller,
@@ -40,6 +43,10 @@ namespace UxmlMvcGeneratorNs
 
     public class UxmlMvcGenerator
     {
+        //yes it is stupid but as a dev just use copy and paste
+        public static readonly string  GENERATED= "Generated";
+        public static readonly string  MODIFIABLE_GENERATED= "Modifiable.Generated";
+
         private string TargetedUxmlRelativePath = "";
 
         private string rootUxmlFullPath;
@@ -117,6 +124,22 @@ namespace UxmlMvcGeneratorNs
                 File.Copy(sourceFilePath, destFilePath);
             }
             ProcessCurrentTarget(currentRootVisualElement);
+
+            // convert absolute path into relative path
+            string unityOutputDir = PathHelpers.GetPathFromRootDirProject(rootDirFullPath)
+                .Replace("\\", "/")
+                .TrimEnd('/');
+
+            if (string.IsNullOrWhiteSpace(unityOutputDir))
+                unityOutputDir = "Assets";
+
+            //it create all necessary component for the ui launcher 
+            UxmlPrefabAutoSetup.QueueSetupAfterCompilation(
+                uxml: asset,
+                launcherClassName: "uiLauncher", 
+                outputDir: unityOutputDir,
+                fileNameToPath:fileNameToPath
+            );
         }
 
         
@@ -179,9 +202,10 @@ namespace UxmlMvcGeneratorNs
             Directory.CreateDirectory(controllerDir);
             Directory.CreateDirectory(dataDir);
 
-            string viewOutputPath = Path.Combine(viewDir, $"{sectionNameClean}.{MvcType.View}.Generated.cs");
-            string controllerOutputPath = Path.Combine(controllerDir, $"{sectionNameClean}.{MvcType.Controller}.Generated.cs");
-            string dataOutputPath = Path.Combine(dataDir, $"{sectionNameClean}.{MvcType.Data}.Generated.cs");
+            string viewOutputPath = Path.Combine(viewDir, $"{sectionNameClean}.{MvcType.View}.{GENERATED}.cs");
+            //modifiable tells the dev if they should relaunch the generator or manually add what they want a general rule is if you have to think the generator will probably nnot help u 
+            string controllerOutputPath = Path.Combine(controllerDir, $"{sectionNameClean}.{MvcType.Controller}.{MODIFIABLE_GENERATED}.cs");
+            string dataOutputPath = Path.Combine(dataDir, $"{sectionNameClean}.{MvcType.Data}.{GENERATED}.cs");
 
             string controllerTypeName = $"{sectionNameClean + MvcType.Controller}";
 
@@ -189,15 +213,16 @@ namespace UxmlMvcGeneratorNs
             string controllerCode = BuildController(rootVisualElementOfTarget, dirOfCurrentUxml, sectionNameClean, sectionNameClean + MvcType.View, namedElements);
             string dataClassCode = BuildDataClass(dirOfCurrentUxml, sectionNameClean + MvcType.Data, namedElements);
 
+            //TODO i'm pretty sure there is an awfful redondency between controllerOutputPath and WriteGeneratedFile
             // if there is already a file with correct name it fill it instead of creating a new one ,it allows flexibility for ex: the dev don't like how i ordered generated files
             fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(sectionNameClean) + "." +
-            MvcType.View + ".Generated.cs", viewOutputPath, viewCode);
+            MvcType.View + ".{GENERATED}.cs", viewOutputPath, viewCode);
 
             fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(sectionNameClean) + "." +
-            MvcType.Controller + ".Generated.cs", controllerOutputPath, controllerCode);
+            MvcType.Controller + ".{MODIFIABLE_GENERATED}.cs", controllerOutputPath, controllerCode);
 
             fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(sectionNameClean) + "." +
-            MvcType.Data + ".Generated.cs", dataOutputPath, dataClassCode);
+            MvcType.Data + ".{GENERATED}.cs", dataOutputPath, dataClassCode);
 
             isRootUxml = false;
 
@@ -513,12 +538,13 @@ namespace UxmlMvcGeneratorNs
             return content.Substring(startIndex, endIndex - startIndex);
         }
 
+        //TODO this should not have to remake the fileName plz fix this 
         private string GetExistingDevBlock(string className, MvcType mvcType)
         {
             if (string.IsNullOrWhiteSpace(className) || string.IsNullOrWhiteSpace(rootDirFullPath))
                 return "";
 
-            string fileName = className + "." + mvcType.ToString() + ".Generated.cs";
+            string fileName = className + "." + mvcType.ToString() + ".{MODIFIABLE_GENERATED}.cs";
             if (fileNameToPath == null || !fileNameToPath.TryGetValue(fileName, out string filePath) || string.IsNullOrWhiteSpace(filePath))
             {
                 return string.Empty;
