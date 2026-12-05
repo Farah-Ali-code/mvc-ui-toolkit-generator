@@ -10,7 +10,7 @@
   },
   "author": {
     "name": "Ali FARAH",
-    "url": "http://www.example.com"
+    "url": "https://github.com/Farah-Ali-code/mvc-ui-toolkit-generator.git?path=/Packages/com.farah-ali-code.mvc-ui-toolkit-generator"
   },
   "testables": [
     "TonPseudo.UxmlBindingGenerator.Editor.Tests"
