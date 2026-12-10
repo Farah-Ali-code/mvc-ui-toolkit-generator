@@ -6,6 +6,8 @@ using UnityEngine;
 using UnityEditor;
 using UnityEngine.UIElements;
 using UxmlMvcGeneratorNs;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 
 public static class UxmlPrefabAutoSetup
 {
@@ -17,34 +19,43 @@ public static class UxmlPrefabAutoSetup
 
     // ÉTAPE 1 : Appelée à la fin de Run() après l'écriture des fichiers .cs.
     public static void QueueSetupAfterCompilation(
-        VisualTreeAsset uxml,
-        string launcherClassName,
+        string uxmlPath,
+        string launcherFileName,
         string outputDir,
         Dictionary<string, string> fileNameToPath)
     {
-        if (uxml == null) return;
+        if (uxmlPath == null) return;
 
         string foundPanelPath = GetPanelSettingPathInRootDir(fileNameToPath) ?? string.Empty;
 
         EditorPrefs.SetString(PanelSettingPathKey, foundPanelPath);
-        EditorPrefs.SetString(UxmlPathKey, AssetDatabase.GetAssetPath(uxml));
-        EditorPrefs.SetString(LauncherNameKey, launcherClassName);
+        EditorPrefs.SetString(UxmlPathKey, uxmlPath);
+        EditorPrefs.SetString(LauncherNameKey, launcherFileName);
         EditorPrefs.SetString(OutputDirKey, outputDir);
 
         AssetDatabase.Refresh();
+        EditorUtility.RequestScriptReload(); 
     }
 
     // ÉTAPE 2 : Exécutée automatiquement par Unity après la compilation.
     [InitializeOnLoadMethod]
     private static void OnEditorLoadedOrCompiled()
     {
+        UnityEngine.Debug.Log("OnEditorLoadedOrCompiled called");
         string uxmlPath = EditorPrefs.GetString(UxmlPathKey, string.Empty);
         string launcherName = EditorPrefs.GetString(LauncherNameKey, string.Empty);
         string outputDir = EditorPrefs.GetString(OutputDirKey, "Assets");
         string panelSettingPath = EditorPrefs.GetString(PanelSettingPathKey, string.Empty);
 
-        if (string.IsNullOrEmpty(uxmlPath) || string.IsNullOrEmpty(launcherName))
-            return;
+        if (string.IsNullOrEmpty(uxmlPath)){
+            UnityEngine.Debug.Log("uxmlPath : IsNullOrEmpty");
+             return;
+        }
+        if (string.IsNullOrEmpty(launcherName))
+        {
+            UnityEngine.Debug.Log("launcherName : IsNullOrEmpty");
+             return;
+        }
 
         EditorPrefs.DeleteKey(UxmlPathKey);
         EditorPrefs.DeleteKey(LauncherNameKey);
@@ -85,7 +96,6 @@ public static class UxmlPrefabAutoSetup
                 return;
             }
         }
-
         CreatePrefabAndSceneObject(uxml, panelSettings, launcherType, outputDir);
     }
 
@@ -93,7 +103,7 @@ public static class UxmlPrefabAutoSetup
     {
         if (fileNameToPath == null || fileNameToPath.Count == 0)
         {
-            UnityEngine.Debug.Log("[MVC UI Toolkit] No PanelSettings detected in the root UXML directory.");
+            UnityEngine.Debug.Log("[MVC UI Toolkit] No path of generated file there is no pannel setting.");
             return null;
         }
 
@@ -128,32 +138,88 @@ public static class UxmlPrefabAutoSetup
 
     
 
-    private static void CreatePrefabAndSceneObject(
-        VisualTreeAsset uxml,
-        PanelSettings panel,
-        Type launcherType,
-        string outputDir)
+   private static void CreatePrefabAndSceneObject(
+    VisualTreeAsset uxml,
+    PanelSettings panel,
+    Type launcherType,
+    string outputDir)
     {
-        var go = new GameObject($"{uxml.name}_UI_GameObject");
-        try
+        string unityOutputDir = PathHelpers.ToUnityAssetPath(outputDir);
+        if (string.IsNullOrWhiteSpace(unityOutputDir))
         {
-            var doc = go.AddComponent<UIDocument>();
-            doc.visualTreeAsset = uxml;
-            doc.panelSettings = panel;
+            UnityEngine.Debug.LogWarning($"[MVC UI Toolkit] Chemin invalide : '{outputDir}'");
+            return;
+        }
 
-            go.AddComponent(launcherType);
+        string prefabPath = $"{unityOutputDir.TrimEnd('/')}/{uxml.name}_UI.prefab";
+        string folderPath = Path.GetDirectoryName(prefabPath)?.Replace("\\", "/");
+        if (!string.IsNullOrEmpty(folderPath) && !AssetDatabase.IsValidFolder(folderPath))
+        {
+            Directory.CreateDirectory(folderPath);
+            AssetDatabase.Refresh();
+        }
 
-            string prefabPath = Path.Combine(outputDir, $"{uxml.name}_UI.prefab").Replace("\\", "/");
-            Directory.CreateDirectory(Path.GetDirectoryName(prefabPath)!);
-            var prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
-            if (prefab != null)
+        // 1. Vérifier si le Prefab existe déjà
+        GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+
+        // 2. Sinon le créer
+        if (prefabAsset == null)
+        {
+            var go = new GameObject($"{uxml.name}_UI_GameObject");
+            try
             {
-                PrefabUtility.InstantiatePrefab(prefab);
+                var doc = go.AddComponent<UIDocument>();
+                doc.visualTreeAsset = uxml;
+                doc.panelSettings = panel;
+                go.AddComponent(launcherType);
+
+                prefabAsset = PrefabUtility.SaveAsPrefabAsset(go, prefabPath, out bool success);
+
+                if (!success)
+                {
+                    UnityEngine.Debug.LogWarning($"[MVC UI Toolkit] Échec écriture Prefab '{prefabPath}'.");
+                    return;
+                }
+
+                if (prefabAsset == null)
+                {
+                    // Fichier écrit sur disque mais pas encore importé en mémoire : on force un import
+                    AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceSynchronousImport);
+                    prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
             }
         }
-        finally
+
+        if (prefabAsset == null)
         {
-            UnityEngine.Object.DestroyImmediate(go);
+            UnityEngine.Debug.LogWarning($"[MVC UI Toolkit] Impossible de charger le Prefab '{prefabPath}'.");
+            return;
+        }
+
+        // 3. Instancier dans la scène uniquement si pas déjà présent
+        Scene activeScene = SceneManager.GetActiveScene();
+        if (!activeScene.IsValid() || !activeScene.isLoaded)
+            return;
+
+        foreach (var root in activeScene.GetRootGameObjects())
+        {
+            if (PrefabUtility.GetCorrespondingObjectFromSource(root) == prefabAsset)
+            {
+                Selection.activeGameObject = root;
+                return;
+            }
+        }
+
+        GameObject sceneInstance = PrefabUtility.InstantiatePrefab(prefabAsset, activeScene) as GameObject;
+        if (sceneInstance != null)
+        {
+            Undo.RegisterCreatedObjectUndo(sceneInstance, "Create UI Prefab Instance");
+            EditorSceneManager.MarkSceneDirty(activeScene);
+            Selection.activeGameObject = sceneInstance;
         }
     }
 

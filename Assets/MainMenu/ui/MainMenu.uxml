@@ -4,7 +4,7 @@
     <ui:Template name="SectionControls" src="project://database/Assets/MainMenu/ui/pageTemplate/SectionControls.uxml?fileID=9197481963319205126&amp;guid=7514f499f31ddf94b908dc0ba0c52f5f&amp;type=3#SectionControls"/>
     <ui:Template name="SectionGraphics" src="project://database/Assets/MainMenu/ui/pageTemplate/SectionGraphics.uxml?fileID=9197481963319205126&amp;guid=461644e76e601cf468c935aaca02ec25&amp;type=3#SectionGraphics"/>
     <ui:Template name="SectionVideo" src="project://database/Assets/MainMenu/ui/pageTemplate/SectionVideo.uxml?fileID=9197481963319205126&amp;guid=d50e9bcbd121fd04e8009d6bb5a3b2a5&amp;type=3#SectionVideo"/>
-    <Style src="project://database/Assets/MainMenu/StyleMenu.uss?fileID=7433441132597879392&amp;guid=c91b8709200f1d1459b2fcd5c405b5d0&amp;type=3#StyleMenu"/>
+    <Style src="project://database/Assets/MainMenu/ui/StyleMenu.uss?fileID=7433441132597879392&amp;guid=c91b8709200f1d1459b2fcd5c405b5d0&amp;type=3#StyleMenu"/>
     <ui:VisualElement name="SectionRootBackground" class="root-background" style="background-image: url(&quot;project://database/Assets/MainMenu/Images/cadboard-bg.png?fileID=2800000&amp;guid=7cc88d5870049024c9d64013b1d3bdaa&amp;type=3#cadboard-bg&quot;);">
         <ui:VisualElement name="PdaFrame" class="pda-frame" style="background-image: url(&quot;project://database/Assets/MainMenu/Images/pda.png?fileID=2800000&amp;guid=acea305c96db61b41805e979fbfbec18&amp;type=3#pda&quot;); padding-top: 4%; padding-bottom: 5%;">
             <ui:VisualElement name="PdaScreen" class="pda-screen" style="border-top-left-radius: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; border-bottom-left-radius: 0; width: 100%; height: 100%;">

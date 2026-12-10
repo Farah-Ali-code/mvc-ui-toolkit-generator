@@ -79,25 +79,56 @@ public static class UxmlHelpers
     // public static List<String> ExtractTemplateReferencesPath(XDocument doc)
     
     public static Dictionary<string, string> GetFileNameToPath(string rootDirFullPath, string suffix = "Generated.cs")
-{
-    var fileNameToPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-    if (string.IsNullOrWhiteSpace(rootDirFullPath) || !Directory.Exists(rootDirFullPath))
-        return fileNameToPath;
-
-    foreach (string filePath in Directory.EnumerateFiles(rootDirFullPath, $"*{suffix}", SearchOption.AllDirectories))
     {
-        string fileName = Path.GetFileName(filePath);
+        var fileNameToPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        // Garde le premier trouvé si deux dossiers ont un fichier au même nom
-        if (!fileNameToPath.ContainsKey(fileName))
+        if (string.IsNullOrWhiteSpace(rootDirFullPath) || !Directory.Exists(rootDirFullPath))
+            return fileNameToPath;
+
+        foreach (string filePath in Directory.EnumerateFiles(rootDirFullPath, $"*{suffix}", SearchOption.AllDirectories))
         {
-            fileNameToPath[fileName] = filePath;
+            string fileName = Path.GetFileName(filePath);
+
+            // Garde le premier trouvé si deux dossiers ont un fichier au même nom
+            if (!fileNameToPath.ContainsKey(fileName))
+            {
+                fileNameToPath[fileName] = filePath;
+            }
         }
+
+        return fileNameToPath;
     }
 
-    return fileNameToPath;
-}
+     public static string GetCodeBetweenTag(string content, string startTag, string endTag)
+    {
+            if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(startTag) || string.IsNullOrEmpty(endTag))
+                return "";
+
+            int startIndex = content.IndexOf(startTag, StringComparison.Ordinal);
+            if (startIndex < 0)
+                return "";
+
+            startIndex += startTag.Length;
+            int endIndex = content.IndexOf(endTag, startIndex, StringComparison.Ordinal);
+            if (endIndex < 0)
+                return "";
+
+            return content.Substring(startIndex, endIndex - startIndex);
+    }
+
+    //recursivly find and store evry template containers 
+    public static void CollectTemplateContainers(VisualElement current, List<TemplateContainer> results)
+        {
+            if (current == null) return;
+            foreach (VisualElement child in current.Children())
+            {
+                if (child is TemplateContainer templateContainer){
+                    results.Add(templateContainer);
+                }
+                // Descend dans les enfants, même si 'child' est ou n'est pas un TemplateContainer
+                CollectTemplateContainers(child, results);
+            }
+        }
 
 
  /*

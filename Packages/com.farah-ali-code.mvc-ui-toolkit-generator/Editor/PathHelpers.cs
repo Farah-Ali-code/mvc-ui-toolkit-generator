@@ -5,11 +5,20 @@ using UnityEngine;
 using System.Collections.Generic;
 using System.Text;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 
 static class PathHelpers
 {
 
+        public static readonly Regex MethodBlockRegex = new Regex(
+    @"^[ \t]*// <methode:start:(?<name>[A-Za-z0-9_]+)>\r?\n(?<content>.*?^[ \t]*// <methode:end:\k<name>>[^\r\n]*)",
+    RegexOptions.Multiline | RegexOptions.Singleline | RegexOptions.Compiled);
+
+        public static readonly Regex DevPartRegex = new Regex(
+            @"// <dev-part:start>\r?\n(?<dev>.*?)[ \t]*// <dev-part:end>",
+            RegexOptions.Singleline | RegexOptions.Compiled);
+            
     public static Dictionary<string, string>  WriteGeneratedFile(Dictionary<string, string> fileNameToPath,string fileName, string defaultTargetPath, string newContent)
         {
             string outputPath = defaultTargetPath;
@@ -61,7 +70,7 @@ static class PathHelpers
         return Path.Combine(projectRoot, pathFromRootProjectDir.TrimStart('/', '\\'));
     }
     
-    public static string GetPathFromRootDirProject(string fullPath)
+    public static string fullPathToAssetPath(string fullPath)
     {
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
         return Path.GetRelativePath(projectRoot, fullPath!=null?fullPath:"");
@@ -73,12 +82,12 @@ static class PathHelpers
             return null;
         }
 
-        string relativePath = AssetDatabase.GetAssetPath(Selection.activeObject);
-        if (string.IsNullOrWhiteSpace(relativePath) ||
-            !relativePath.EndsWith(".uxml", StringComparison.OrdinalIgnoreCase)){
+        string subjectAssetPath = AssetDatabase.GetAssetPath(Selection.activeObject);
+        if (string.IsNullOrWhiteSpace(subjectAssetPath) ||
+            !subjectAssetPath.EndsWith(".uxml", StringComparison.OrdinalIgnoreCase)){
             return null;
         }
-        return GetFullPath(relativePath);
+        return GetFullPath(subjectAssetPath);
     }
 
     public static string GetScriptDirectory([CallerFilePath] string filePath = "")
@@ -108,8 +117,4 @@ static class PathHelpers
         }
         return fileNameToPath;
     }
-
-
-
-
 }
