@@ -5,6 +5,7 @@ using UnityEngine;
 
 public class NonRegressiveTests
 {
+
     private UxmlMvcGenerator _generator;
 
     private const string PrefsKey = "Test_RootBackground_Prefs";
@@ -17,75 +18,8 @@ public class NonRegressiveTests
         PlayerPrefs.DeleteKey(PrefsKey);
     }
 
-    [Test]
-    public void Merge_PreservesDevPart_AndRegeneratesAutoBlock()
-    {
-        string existingDevBlock =
-            "    // <methode:start:OnHealthChanged>\n" +
-            "    public void OnHealthChanged(float value)\n" +
-            "    {\n" +
-            "        // <automatique-value-uptade:start>\n" +
-            "        if (_view.OldHealthName != null) _view.OldHealthName.SetValueWithoutNotify(_data.OldHealthName);\n" +
-            "        // <automatique-value-uptade:end>\n" +
-            "        // <dev-part:start>\n" +
-            "        ApplyHealthBar(value);\n" +
-            "        // <dev-part:end>\n" +
-            "    }\n" +
-            "    // <methode:end:OnHealthChanged>";
-
-        var inputs = new List<namedElement>
-        {
-            new namedElement("Health", "Slider", "float")
-        };
-
-        string result = _generator.MergeDevHandlersAndGeneratedCode(existingDevBlock, inputs);
-
-        Assert.That(result, Does.Contain("// <methode:start:OnHealthChanged>"));
-        Assert.That(result, Does.Contain("_view.Health.SetValueWithoutNotify(_data.Health);"));
-        Assert.That(result, Does.Contain("ApplyHealthBar(value);"));
-        Assert.That(result, Does.Contain("// <dev-part:end>"));
-        Assert.That(result, Does.Not.Contain("OldHealthName"));
-    }
-
-    [Test]
-    public void Merge_MarksRemovedInputMethodAsDeprecated_AndKeepsLeftoverCode()
-    {
-        string existingDevBlock =
-            "    // <methode:start:OnRemovedSliderChanged>\n" +
-            "    public void OnRemovedSliderChanged(float value)\n" +
-            "    {\n" +
-            "        // <dev-part:start>\n" +
-            "        // <dev-part:end>\n" +
-            "    }\n" +
-            "    // <methode:end:OnRemovedSliderChanged>\n\n" +
-            "    private void CustomHelperMethod()\n" +
-            "    {\n" +
-            "        // helper manuel hors balise\n" +
-            "    }";
-
-        var inputs = new List<namedElement>();
-
-        string result = _generator.MergeDevHandlersAndGeneratedCode(existingDevBlock, inputs);
-
-        Assert.That(result, Does.Contain("// [DEPRECATED] Input absent du UXML"));
-        Assert.That(result, Does.Contain("// <methode:start:OnRemovedSliderChanged>"));
-        Assert.That(result, Does.Contain("CustomHelperMethod()"));
-    }
-
-    [Test]
-    public void Merge_ButtonInput_OmitsAutomaticValueUpdateBlock()
-    {
-        var inputs = new List<namedElement>
-        {
-            new namedElement("ApplyButton", "Button", "bool")
-        };
-
-        string result = _generator.MergeDevHandlersAndGeneratedCode(string.Empty, inputs);
-
-        Assert.That(result, Does.Contain("// <methode:start:OnApplyButtonChanged>"));
-        Assert.That(result, Does.Not.Contain("// <automatique-value-uptade:start>"));
-        Assert.That(result, Does.Contain("// <dev-part:start>"));
-    }
+    //TODO test that a file is not generated when it already existe
+    
 
    /*
     ============================================================================================================

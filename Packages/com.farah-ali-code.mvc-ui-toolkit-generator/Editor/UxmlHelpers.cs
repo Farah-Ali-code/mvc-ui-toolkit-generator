@@ -99,23 +99,6 @@ public static class UxmlHelpers
         return fileNameToPath;
     }
 
-     public static string GetCodeBetweenTag(string content, string startTag, string endTag)
-    {
-            if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(startTag) || string.IsNullOrEmpty(endTag))
-                return "";
-
-            int startIndex = content.IndexOf(startTag, StringComparison.Ordinal);
-            if (startIndex < 0)
-                return "";
-
-            startIndex += startTag.Length;
-            int endIndex = content.IndexOf(endTag, startIndex, StringComparison.Ordinal);
-            if (endIndex < 0)
-                return "";
-
-            return content.Substring(startIndex, endIndex - startIndex);
-    }
-
     //recursivly find and store evry template containers 
     public static void CollectTemplateContainers(VisualElement current, List<TemplateContainer> results)
         {

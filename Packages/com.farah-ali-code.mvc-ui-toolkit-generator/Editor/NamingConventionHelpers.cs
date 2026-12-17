@@ -48,11 +48,13 @@ public static class NamingConventionHelpers{
         return char.IsDigit(result[0]) ? "_" + result : result;
     }
 
-    public static string ExtractSectionName(string rawFileName)
-        {
-            string section = "Section";
-            return rawFileName.Remove(0,section.Length);
-        }
+    public static string ExtractSectionName(string rawName)
+    {
+        const string prefix = "Section";
+        return rawName.StartsWith(prefix, StringComparison.Ordinal) && rawName.Length > prefix.Length
+            ? rawName.Substring(prefix.Length)
+            : rawName;
+    }
 
     
     public static string GetChildViewTypeName(string childTemplatePath) => $"{GetChildBaseName(childTemplatePath)}View";

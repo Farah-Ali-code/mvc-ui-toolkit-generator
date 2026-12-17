@@ -8,16 +8,10 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 
-static class PathHelpers
+public static class PathHelpers
 {
 
-        public static readonly Regex MethodBlockRegex = new Regex(
-    @"^[ \t]*// <methode:start:(?<name>[A-Za-z0-9_]+)>\r?\n(?<content>.*?^[ \t]*// <methode:end:\k<name>>[^\r\n]*)",
-    RegexOptions.Multiline | RegexOptions.Singleline | RegexOptions.Compiled);
 
-        public static readonly Regex DevPartRegex = new Regex(
-            @"// <dev-part:start>\r?\n(?<dev>.*?)[ \t]*// <dev-part:end>",
-            RegexOptions.Singleline | RegexOptions.Compiled);
             
     public static Dictionary<string, string>  WriteGeneratedFile(Dictionary<string, string> fileNameToPath,string fileName, string defaultTargetPath, string newContent)
         {

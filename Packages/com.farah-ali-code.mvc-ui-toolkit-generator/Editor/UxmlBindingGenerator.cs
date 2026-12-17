@@ -15,7 +15,7 @@ using UnityEditor.TestTools;
 
 //TODO dynamicly in a tree search old generated file to not overwrite code 
 
-[assembly: InternalsVisibleTo("FarahAliCode.MvcUiToolkit.Editor.Tests")]
+[assembly: InternalsVisibleTo("farah-ali-code.UxmlBindingGenerator.Editor.Tests")]
 namespace UxmlMvcGeneratorNs
 {
 
@@ -46,12 +46,14 @@ namespace UxmlMvcGeneratorNs
         //yes it is stupid but as a dev just use copy and paste
         public static readonly string  GENERATED= "Generated";
         public static readonly string  MODIFIABLE_GENERATED= "Modifiable.Generated";
-        public static readonly string UI_LAUNCHER_FILE_NAME= "uiLauncher."+MODIFIABLE_GENERATED+".cs";
+        public static readonly string UI_LAUNCHER_NAME_BASE = "UiLauncher";
+        //this should always point to the last contract version to generate relevent code
+        public static readonly string CONTRACT_VERSION="V0";
 
         private string subjectAssetPath = "";
 
         private string subjectFullPath;
-        private string subjectDir;
+        private string subjectDirFullPath;
         private string templateFolderPath;
 
         private bool isRootUxml=true;
@@ -61,6 +63,12 @@ namespace UxmlMvcGeneratorNs
         private VisualElement currentRootVisualElement;
 
         private VisualElement subjectRootVisualElement;
+
+        private string viewDir;
+        
+        private string controllerDir ;
+        
+        private string dataDir ;
 
         private Dictionary<string, string> fileNameToPath = new Dictionary<string, string>();
 
@@ -84,13 +92,14 @@ namespace UxmlMvcGeneratorNs
                 //TODO refactor function name
                 subjectAssetPath =  AssetDatabase.GetAssetPath(Selection.activeObject);
                 subjectFullPath = PathHelpers.GetFullPath(subjectAssetPath);
-                subjectDir = Path.GetDirectoryName(subjectFullPath);
+                subjectDirFullPath = Path.GetDirectoryName(subjectFullPath);
 
                 //retrives all *.generated.cs file 
-                fileNameToPath = PathHelpers.GetFileNameToPath(subjectDir,MODIFIABLE_GENERATED);
-                fileNameToPath = PathHelpers.GetFileNameToPath(subjectDir,GENERATED);
+                fileNameToPath = PathHelpers.GetFileNameToPath(subjectDirFullPath, "Generated.cs");
+                foreach (var kv in PathHelpers.GetFileNameToPath(subjectDirFullPath, "Generated.asset"))
+                    fileNameToPath[kv.Key] = kv.Value;
 
-                templateFolderPath = Path.Combine(subjectDir, "pageTemplate");
+                templateFolderPath = Path.Combine(subjectDirFullPath, "pageTemplate");
                 if (!Directory.Exists(templateFolderPath))
                 {
                     Debug.LogWarning($"no template folder detected at : {templateFolderPath}");
@@ -112,23 +121,28 @@ namespace UxmlMvcGeneratorNs
             }
 
             //copy uiLauncher
-            string sectionNameClean = NamingConventionHelpers.ExtractSectionName(currentRootVisualElement.name);
-            string uiLauncherCode = BuilduiLauncher(sectionNameClean);
-            string uiLauncherOutputPath = Path.Combine(subjectDir, UI_LAUNCHER_FILE_NAME);
-            File.WriteAllText(uiLauncherOutputPath, uiLauncherCode, Encoding.UTF8);
+            string cleanedPageName  = NamingConventionHelpers.ExtractSectionName(currentRootVisualElement.name);
+            string uiLauncherClassName = cleanedPageName +UI_LAUNCHER_NAME_BASE;
+            string uiLauncherFileName = uiLauncherClassName +"."+MODIFIABLE_GENERATED+".cs";
+            
+            string uiLauncherCode = BuilduiLauncher(cleanedPageName,uiLauncherClassName );
+            string uiLauncherOutputFullPath = Path.Combine(subjectDirFullPath,uiLauncherFileName);
+            if(!File.Exists(uiLauncherOutputFullPath))File.WriteAllText(uiLauncherOutputFullPath, uiLauncherCode, Encoding.UTF8);
 
-            //copy IUISectionController
-            string sourceFilePath = Path.Combine(PathHelpers.GetScriptDirectory(), "src", "IUISectionController."+MODIFIABLE_GENERATED+".cs");
-            string destFilePath = Path.Combine(subjectDir, "IUISectionController."+MODIFIABLE_GENERATED+".cs");
-            if (File.Exists(sourceFilePath) && !File.Exists(destFilePath))
-            {
-                Directory.CreateDirectory(subjectDir);
-                File.Copy(sourceFilePath, destFilePath);
-            }
+            //create mvc genretor generated folder structure
+            string outputDir = Path.Combine(Path.GetDirectoryName(subjectAssetPath), currentRootVisualElement.name+".generatedFiles");
+            Directory.CreateDirectory(outputDir);
+             viewDir = Path.Combine(outputDir, MvcType.View.ToString());
+             controllerDir = Path.Combine(outputDir, MvcType.Controller.ToString());
+             dataDir = Path.Combine(outputDir, MvcType.Data.ToString());
+            Directory.CreateDirectory(viewDir);
+            Directory.CreateDirectory(controllerDir);
+            Directory.CreateDirectory(dataDir);
+
             ProcessCurrentTarget(currentRootVisualElement);
 
             // convert absolute path into relative path
-            string unityOutputDir = PathHelpers.fullPathToAssetPath(subjectDir)
+            string unityOutputDir = PathHelpers.fullPathToAssetPath(subjectDirFullPath)
                 .Replace("\\", "/")
                 .TrimEnd('/');
 
@@ -137,8 +151,8 @@ namespace UxmlMvcGeneratorNs
                 
             //it create all necessary component for the ui launcher 
             UxmlPrefabAutoSetup.QueueSetupAfterCompilation(
-                uxmlPath: subjectDir,
-                launcherFileName: UI_LAUNCHER_FILE_NAME, 
+                subjectAssetPath: subjectAssetPath,
+                uilauncherClassName : uiLauncherClassName, 
                 outputDir: unityOutputDir,
                 fileNameToPath:fileNameToPath
             );
@@ -147,24 +161,23 @@ namespace UxmlMvcGeneratorNs
         
 
         
-        private void ProcessCurrentTarget(VisualElement rootVisualElementOfTarget)
+        private void ProcessCurrentTarget(VisualElement rootVisualElementOfPage)
         {
             if(isRootUxml){
-                currentRootUxmlPathFromRootUxml += rootVisualElementOfTarget.name;
+                currentRootUxmlPathFromRootUxml += rootVisualElementOfPage.name;
             }else{
-                currentRootUxmlPathFromRootUxml += "_"+rootVisualElementOfTarget.name;
+                currentRootUxmlPathFromRootUxml += "_"+rootVisualElementOfPage.name;
             }
-            
-            // TargetedUxmlRelativePath is constant
-            string dirOfCurrentUxml = Path.GetDirectoryName(subjectAssetPath);
 
             List<VisualElement> childsUxml = new List<VisualElement>();
             //TODO use extract template insted and delete CollectOwnVisualElements
             //retrives only the visual element of the current uxml file 
-            CollectOwnVisualElements(rootVisualElementOfTarget, rootVisualElementOfTarget, childsUxml);
+            CollectOwnVisualElements(rootVisualElementOfPage, rootVisualElementOfPage, childsUxml);
+            
+            //named elemets exlude template / child uxml it's currently used only to retrieve input but in later version non input could be used to have "template"
             List<namedElement> namedElements = new List<namedElement>();
             if (detailInputInfo) Debug.Log($"[Debug] Before loop - childsUxml count: {childsUxml.Count}");
-
+            
             foreach (VisualElement child in childsUxml)
             {
                 if (child is TemplateContainer)
@@ -190,50 +203,40 @@ namespace UxmlMvcGeneratorNs
             }
 
             // --- Chemins de sortie & génération ---
-
-            string sectionNameClean = NamingConventionHelpers.ExtractSectionName(rootVisualElementOfTarget.name);
-            string outputDir;
-
-            outputDir = Path.Combine(Path.GetDirectoryName(subjectAssetPath), currentRootVisualElement.name+".generatedFiles");
-            Directory.CreateDirectory(outputDir);
-            string viewDir = Path.Combine(outputDir, MvcType.View.ToString());
-            string controllerDir = Path.Combine(outputDir, MvcType.Controller.ToString());
-            string dataDir = Path.Combine(outputDir, MvcType.Data.ToString());
-
-            //TODO technicly should be in run
-            Directory.CreateDirectory(viewDir);
-            Directory.CreateDirectory(controllerDir);
-            Directory.CreateDirectory(dataDir);
-
-            string viewOutputPath = Path.Combine(viewDir, $"{sectionNameClean}.{MvcType.View}.{GENERATED}.cs");
+            string cleanedPageName  = NamingConventionHelpers.ExtractSectionName(rootVisualElementOfPage.name);
+            
+            string viewOutputPath = Path.Combine(viewDir, $"{cleanedPageName }.{MvcType.View}.{GENERATED}.cs");
             //modifiable tells the dev if they should relaunch the generator or manually add what they want a general rule is if you have to think the generator will probably nnot help u 
-            string controllerOutputPath = Path.Combine(controllerDir, $"{sectionNameClean}.{MvcType.Controller}.{MODIFIABLE_GENERATED}.cs");
-            string dataOutputPath = Path.Combine(dataDir, $"{sectionNameClean}.{MvcType.Data}.{GENERATED}.cs");
+            string controllerOutputPath = Path.Combine(controllerDir, $"{cleanedPageName }.{MvcType.Controller}.{MODIFIABLE_GENERATED}.cs");
+            string dataOutputPath = Path.Combine(dataDir, $"{cleanedPageName }.{MvcType.Data}.{GENERATED}.cs");
 
-            string controllerTypeName = $"{sectionNameClean + MvcType.Controller}";
-
-            string viewCode = BuildView(dirOfCurrentUxml, sectionNameClean + MvcType.View, controllerTypeName, namedElements);
-            string controllerCode = BuildController(rootVisualElementOfTarget, dirOfCurrentUxml, sectionNameClean, sectionNameClean + MvcType.View, namedElements);
-            string dataClassCode = BuildDataClass(dirOfCurrentUxml, sectionNameClean + MvcType.Data, namedElements);
+    
+            string viewCode = BuildView(subjectAssetPath, cleanedPageName  , namedElements);
+            string controllerCode = BuildController(rootVisualElementOfPage, subjectAssetPath, cleanedPageName , namedElements);
+            string dataClassCode = BuildDataClass(subjectAssetPath, cleanedPageName , namedElements);
 
             //TODO i'm pretty sure there is an awfful redondency between controllerOutputPath and WriteGeneratedFile
             // if there is already a file with correct name it fill it instead of creating a new one ,it allows flexibility for ex: the dev don't like how i ordered generated files
-            fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(sectionNameClean) + "." +
-            MvcType.View + ".{GENERATED}.cs", viewOutputPath, viewCode);
+            fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(cleanedPageName ) + "." +
+            MvcType.View + $".{GENERATED}.cs", viewOutputPath, viewCode);
 
-            fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(sectionNameClean) + "." +
-            MvcType.Controller + ".{MODIFIABLE_GENERATED}.cs", controllerOutputPath, controllerCode);
+            string controllerKey = $"{NamingConventionHelpers.ToPascalCase(cleanedPageName)}.{MvcType.Controller}.{MODIFIABLE_GENERATED}.cs";
+            if (!fileNameToPath.ContainsKey(controllerKey))
+            {
+                fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath, controllerKey, controllerOutputPath, controllerCode);
+            }
+            
 
-            fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(sectionNameClean) + "." +
-            MvcType.Data + ".{GENERATED}.cs", dataOutputPath, dataClassCode);
+            fileNameToPath = PathHelpers.WriteGeneratedFile(fileNameToPath,NamingConventionHelpers.ToPascalCase(cleanedPageName ) + "." +
+            MvcType.Data + $".{GENERATED}.cs", dataOutputPath, dataClassCode);
 
             isRootUxml = false;
 
             // File.WriteAllText(dataOutputPath, dataCode, Encoding.UTF8);
             //pour chaque template a chaque étage de l'arbre appeler process target avec le visual element en question 
-            foreach (VisualElement element in rootVisualElementOfTarget.Query<TemplateContainer>().ToList())
+            foreach (VisualElement element in rootVisualElementOfPage.Query<TemplateContainer>().ToList())
             {
-                if (element == rootVisualElementOfTarget) continue;
+                if (element == rootVisualElementOfPage) continue;
                 ProcessCurrentTarget(element);
             }
             AssetDatabase.Refresh();
@@ -263,160 +266,16 @@ namespace UxmlMvcGeneratorNs
             }
         }   
             
-        public string MergeDevHandlersAndGeneratedCode(
-            string existingDevBlock,
-            List<namedElement> currentInputElements){
-            // build list of methodes that should be there  
-            var expectedByMethod = new Dictionary<string, (string Signature, string ElementName,bool isButton)>(StringComparer.Ordinal);
-            if (currentInputElements != null)
-            {
-                foreach (var item in currentInputElements)
-                {
-                    if (item.Equals(null) || string.IsNullOrWhiteSpace(item.ElementName))
-                        continue;
 
-                    string pascalName = NamingConventionHelpers.ToPascalCase(item.ElementName);
-                    string methodName = $"On{pascalName}Changed";
-                    string signature = $"public void {methodName}({item.valueCSharpType} value)";
+       
 
-                    expectedByMethod[methodName] = (signature, item.ElementName,item.unityType == "Button");
-                }
-            }
-            //--------------------------------------------------------------
-
-            var existingBlocksByName = new Dictionary<string, string>(StringComparer.Ordinal);
-            var leftoverParts = new List<string>();
-
-            if (!string.IsNullOrWhiteSpace(existingDevBlock))
-            {
-                string normalized = existingDevBlock.Replace("\r\n", "\n");
-                int lastIndex = 0;
-                //regex for ex: <methode:start:OnDropDownMenuChanged>
-                foreach (Match match in PathHelpers.MethodBlockRegex.Matches(normalized))
-                {
-                    // match.Index = pos de // <methode:methode:start:...> en nb de char
-                    //   lastIndex= // <methode:methode:end:...> de la méthode précédente
-                    if (match.Index > lastIndex)
-                    {
-                        string gap = normalized.Substring(lastIndex, match.Index - lastIndex).Trim();
-                        if (!string.IsNullOrWhiteSpace(gap))
-                            // garde tout le code entre les fonctions balisé
-                            leftoverParts.Add(gap);
-                    }
-                    // Groups["name"] is declared in the regex with <name>
-                    string methodName = match.Groups["name"].Value;
-                    if (!existingBlocksByName.ContainsKey(methodName))
-                        existingBlocksByName[methodName] = match.Value;
-
-                    lastIndex = match.Index + match.Length;
-                }
-                //save the function after the last // <methode:end:...>
-                if (lastIndex < normalized.Length)
-                {
-                    string tail = normalized.Substring(lastIndex).Trim();
-                    if (!string.IsNullOrWhiteSpace(tail))
-                        leftoverParts.Add(tail);
-                }
-            }
-            var sb = new StringBuilder();
-
-            //  Méthodes actives : crée si absente, ou reconstruit avec bloc auto + dev-part conservé
-            foreach (var (methodName, expected) in expectedByMethod)
-            {
-                string existingDevCode = string.Empty;
-                // check if the methode is already there
-                if (existingBlocksByName.TryGetValue(methodName, out string existingBlock))
-                {
-                    existingDevCode = ExtractDevPart(existingBlock);
-                }
-                //recreate regardless of the if but add the dev code if it existed 
-                AppendSection(sb, BuildMethodBlock(methodName, expected.Signature, expected.ElementName,expected.isButton, existingDevCode));
-            }
-
-            // Méthodes présentes dans l'existant mais absentes des inputs attendus
-            var deprecatedMethodNames = existingBlocksByName.Keys
-                .Except(expectedByMethod.Keys, StringComparer.Ordinal);
-
-            foreach (string methodName in deprecatedMethodNames)
-            {
-                string existingBlock = existingBlocksByName[methodName];
-                string cleanedBlock = StripLeadingDeprecatedTag(existingBlock);
-                AppendSection(sb, $"    // [DEPRECATED] Input absent du UXML\n{cleanedBlock}");
-            }
-
-            // Reste du contenu non géré (autres fonctions, commentaires, etc.)
-            foreach (var part in leftoverParts)
-            {
-                string cleanedPart = StripLeadingDeprecatedTag(part);
-                if (string.IsNullOrWhiteSpace(cleanedPart))
-                    continue;
-
-                bool wasDeprecated = part.Contains("// [DEPRECATED]");
-                AppendSection(sb, wasDeprecated ? $"    // [DEPRECATED] Input absent du UXML\n{cleanedPart}" : cleanedPart);
-            }
-            return sb.ToString().TrimEnd('\r', '\n');
-        }
-
-        private string ExtractDevPart(string methodBlock){
-            if (string.IsNullOrWhiteSpace(methodBlock))
-                return string.Empty;
-
-            Match devMatch = PathHelpers.DevPartRegex.Match(methodBlock);
-            if (!devMatch.Success)
-            {
-                Debug.LogWarning("ExtractDevPart called on :" + methodBlock + "no <dev-part:start> founded");
-                return string.Empty;
-            }
-            return devMatch.Groups["dev"].Value.Trim('\r', '\n');
-        }
-
-        private string BuildMethodBlock(string methodName, string signature, string elementName,bool isButton, string existingDevCode){
-            string trimmedDev = string.IsNullOrWhiteSpace(existingDevCode)
-                ? string.Empty
-                : existingDevCode.TrimEnd('\r', '\n');
-
-            var sb = new StringBuilder();
-            sb.AppendLine($"    // <methode:start:{methodName}>");
-            sb.AppendLine($"    {signature}");
-            sb.AppendLine("    {");
-            if(!isButton){ //(button don't need to update the ui or the back-end evrything is done by the dev)
-                sb.AppendLine("        // <automatique-value-uptade:start>");
-                sb.AppendLine($"        if (_view.{elementName} != null) _view.{elementName}.SetValueWithoutNotify(_data.{elementName});");
-                sb.AppendLine("        // <automatique-value-uptade:end>");
-            }
-            sb.AppendLine("        // <dev-part:start>");
-            if (!string.IsNullOrEmpty(trimmedDev))
-                sb.AppendLine(trimmedDev);
-            sb.AppendLine("        // <dev-part:end>");
-            sb.AppendLine("    }");
-            sb.Append($"    // <methode:end:{methodName}>");
-
-            return sb.ToString();
-        }
-
-        private string StripLeadingDeprecatedTag(string block){
-            if (string.IsNullOrWhiteSpace(block))
-                return string.Empty;
-
-            return Regex.Replace(block.Trim(), @"^[ \t]*// \[DEPRECATED\][^\r\n]*\r?\n?", string.Empty);
-        }
-
-        private void AppendSection(StringBuilder sb, string content){
-            if (string.IsNullOrWhiteSpace(content))
-                return;
-
-            if (sb.Length > 0)
-                sb.AppendLine().AppendLine();
-
-            sb.Append(content.TrimEnd('\r', '\n'));
-        }
+       
         /*===================================================================================================
                                     build output file function 
         */
         private static string BuildView(
         string originalUxmlPath,
-        string className,
-        string controllerTypeName,
+        string cleanedPageName ,
         List<namedElement> elements){
             var inputList = elements.ToList();
 
@@ -456,6 +315,8 @@ namespace UxmlMvcGeneratorNs
                     bindInputEventsSb.AppendLine($"        }});");
                 }
             }
+            string controllerTypeName =cleanedPageName +MvcType.Controller;
+            string className = cleanedPageName +MvcType.View;
 
             string template = $@"// <auto-generated>
                 // Généré depuis : {originalUxmlPath}
@@ -463,6 +324,7 @@ namespace UxmlMvcGeneratorNs
                 using System;
                 using System.Collections.Generic;
                 using UnityEngine.UIElements;
+                
 
                 public class {className}
                 {{
@@ -504,32 +366,48 @@ namespace UxmlMvcGeneratorNs
                 .Replace("__BIND_INPUT_EVENTS__", bindInputEventsSb.ToString());
         }
 
-        //TODO this should not have to remake the fileName plz fix this 
-        private string GetExistingDevBlock(string className, MvcType mvcType)
-        {
-            if (string.IsNullOrWhiteSpace(className) || string.IsNullOrWhiteSpace(subjectDir))
-                return "";
 
-            string fileName = className + "." + mvcType.ToString() + ".{MODIFIABLE_GENERATED}.cs";
-            if (fileNameToPath == null || !fileNameToPath.TryGetValue(fileName, out string filePath) || string.IsNullOrWhiteSpace(filePath))
-            {
-                return string.Empty;
-            }
-            if (!File.Exists(filePath))
-            {
-                return string.Empty;
-            }
-            string content = File.ReadAllText(filePath, Encoding.UTF8);
-            return UxmlHelpers.GetCodeBetweenTag(content, "// --- DEV START ---", "// --- DEV END ---");
+        private string BuildHandlersCode(List<namedElement> currentInputElements)
+{
+    if (currentInputElements == null || currentInputElements.Count == 0)
+        return string.Empty;
+
+    var sb = new StringBuilder();
+
+    foreach (var item in currentInputElements)
+    {
+        if (item.Equals(null) || string.IsNullOrWhiteSpace(item.ElementName))
+            continue;
+
+        string pascalName = NamingConventionHelpers.ToPascalCase(item.ElementName);
+        string methodName = $"On{pascalName}Changed";
+        string signature = $"public void {methodName}({item.valueCSharpType} value)";
+        bool isButton = item.unityType == "Button";
+
+        if (sb.Length > 0)
+            sb.AppendLine().AppendLine();
+
+        sb.AppendLine($"        {signature}");
+        sb.AppendLine("        {");
+
+        if (!isButton)
+        {
+            sb.AppendLine($"            if (_view.{item.ElementName} != null) _view.{item.ElementName}.SetValueWithoutNotify(_data.{item.ElementName});");
         }
+
+        sb.Append("        }");
+    }
+
+    return sb.ToString();
+}
+
 
         //TODO manage section name collilision
         //TODO MAKE id for perf key /name of attribute because currently collision are possible 
         private string BuildController(
         VisualElement rootElementOfCurrentTarget,
         string originalUxmlPath,
-        string className,
-        string viewTypeName,
+        string cleanedPageName,
         List<namedElement> elements)
         {
 
@@ -574,11 +452,12 @@ namespace UxmlMvcGeneratorNs
                     childArray.AppendLine($"_childControllers.Add(\"{templateContainer.name}\", child{controllerName});");
                 }
             }
+            string controllerCleanedPageName = cleanedPageName+MvcType.Controller;
+            string viewCleanedPageName =cleanedPageName + MvcType.View;
+            string dataCleanedPageName =cleanedPageName + MvcType.Data;
 
-            // if it doesn't exist existingDevBlock will == "" ou null
-            string existingDevBlock = GetExistingDevBlock(className, MvcType.Controller);
-            // MergeDevHandlersAndGeneratedCode 
-            string mergedHandlers = MergeDevHandlersAndGeneratedCode(existingDevBlock, elements);
+            string handlersCode = BuildHandlersCode(elements);
+             
 
             string template = $@"// <auto-generated>
             // Généré depuis : {originalUxmlPath}
@@ -587,15 +466,16 @@ namespace UxmlMvcGeneratorNs
             using System.Collections.Generic;
             using UnityEngine.UIElements;
             using UnityEngine;
+            using UxmlMvcGeneratorNs.{CONTRACT_VERSION};
 
-            public class {className + MvcType.Controller} :IUISectionController
+            public class {controllerCleanedPageName} :IUISectionController
             {{
-                private {className + MvcType.View} _view;
+                private {viewCleanedPageName} _view;
                 /* IsShown doeas not directly means if the element is shown are not because the update of the attribute can be bypasse in certain 
                 situation ex: parent hidden the child wil maintain it's internal state but will be hidden regardless*/
                 public bool IsShown {{ get; private set; }}
 
-                public {className + MvcType.Data} _data {{ get; private set; }}
+                public {dataCleanedPageName} _data {{ get; private set; }}
 
                 private const string PrefsKey = ""rootUxmlPathFromRootUxml"";
                 {childDeclaration}
@@ -603,13 +483,13 @@ namespace UxmlMvcGeneratorNs
                 private Dictionary<string, IUISectionController>  _childControllers = new Dictionary<string, IUISectionController>();
 
 
-                public {NamingConventionHelpers.GetChildControllerTypeName(className)}(VisualElement rootVisualElement)
+                public {NamingConventionHelpers.GetChildControllerTypeName(cleanedPageName)}(VisualElement rootVisualElement)
                 {{
-                    _view = new {NamingConventionHelpers.GetChildViewTypeName(className)}();
+                    _view = new {NamingConventionHelpers.GetChildViewTypeName(cleanedPageName)}();
                     _view.SetController(this);
                     _view.Bind(rootVisualElement);
                     initAndCreateChildren(rootVisualElement);
-                    _data = new {NamingConventionHelpers.GetChildDataTypeName(className)}();
+                    _data = new {NamingConventionHelpers.GetChildDataTypeName(cleanedPageName)}();
                 }}
 
                 public void initAndCreateChildren(VisualElement rootElement){{
@@ -631,14 +511,14 @@ namespace UxmlMvcGeneratorNs
                 {{
                     if (!PlayerPrefs.HasKey(PrefsKey))
                     {{
-                        _data = new {className+MvcType.Data}();
+                        _data = new {dataCleanedPageName}();
                         return;
                     }}
 
                     string json = PlayerPrefs.GetString(PrefsKey, string.Empty);
                     _data = string.IsNullOrWhiteSpace(json)
-                        ? new {className + MvcType.Data}()
-                        : (JsonUtility.FromJson<{className + MvcType.Data}>(json) ?? new {className + MvcType.Data}());
+                        ? new {dataCleanedPageName}()
+                        : (JsonUtility.FromJson<{dataCleanedPageName}>(json) ?? new {dataCleanedPageName}());
                     UpdateUi(false);
                     foreach(var child in _childControllers)
                     {{
@@ -671,7 +551,7 @@ namespace UxmlMvcGeneratorNs
             {visibilityBlock}
 
                 // <dev-handlers:start>
-            {mergedHandlers}
+            {handlersCode}
                 // <dev-handlers:end>
             }}
             ";
@@ -680,7 +560,7 @@ namespace UxmlMvcGeneratorNs
 
         private static string BuildDataClass(
         string originalUxmlPath,
-        string className,
+        string cleanedPageName,
         List<namedElement> elements)
         {
             var inputElements = elements.ToList();
@@ -701,7 +581,7 @@ namespace UxmlMvcGeneratorNs
 
                 //it is a representation of the back end state of the ui actual persisted data are in players pref 
                 [Serializable]
-                public class {className}
+                public class {cleanedPageName+MvcType.Data}
                 {{
                 {fieldsSb}
                 }}
@@ -709,7 +589,7 @@ namespace UxmlMvcGeneratorNs
             return template;
         }
 
-        private static string BuilduiLauncher(string sectionName)
+        private static string BuilduiLauncher(string cleanedPageName ,string uiLauncherClassName)
         {
             return $@"using UnityEngine;
             using UnityEngine.UIElements;
@@ -717,9 +597,9 @@ namespace UxmlMvcGeneratorNs
             using System.Collections.Generic;
             using System.Collections;
             
-            public class uiLauncher : MonoBehaviour
+            public class {uiLauncherClassName} : MonoBehaviour
             {{
-                private {NamingConventionHelpers.GetChildControllerTypeName(sectionName)} rootControllerClass;
+                private {NamingConventionHelpers.GetChildControllerTypeName(cleanedPageName )} rootControllerClass;
                 private bool isMenuOpen = false;
             
                 private void Awake(){{
@@ -744,7 +624,7 @@ namespace UxmlMvcGeneratorNs
                     }}
 
                     // init controller and data and view of root uxml
-                    rootControllerClass = new {NamingConventionHelpers.GetChildControllerTypeName(sectionName)}(rootUxml.rootVisualElement);
+                    rootControllerClass = new {NamingConventionHelpers.GetChildControllerTypeName(cleanedPageName )}(rootUxml.rootVisualElement);
                 }}
 
                 public void OnToggleMenu(InputAction.CallbackContext context){{

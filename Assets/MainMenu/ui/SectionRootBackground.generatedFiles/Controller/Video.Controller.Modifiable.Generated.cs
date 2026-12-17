@@ -5,7 +5,7 @@
     using System.Collections.Generic;
     using UnityEngine.UIElements;
     using UnityEngine;
-
+    using UxmlMvcGeneratorNs.V0;
     public class VideoController :IUISectionController
     {
         private VideoView _view;

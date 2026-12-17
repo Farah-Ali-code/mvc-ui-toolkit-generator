@@ -1,9 +1,7 @@
 {
-    "name": "MainMenu.Runtime",
+    "name": "farah-ali-code.UxmlBindingGenerator.Runtime",
     "rootNamespace": "",
-    "references": [
-        "Unity.InputSystem"
-    ],
+    "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

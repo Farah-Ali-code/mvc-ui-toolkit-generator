@@ -25,8 +25,8 @@ Chaque variable de chemin ou d'identifiant suit la structure :
 | **`subjectFullPath`** | Chemin système complet de l'UXML sujet. | `"C:/Projects/Game/Assets/MainMenu/ui/MainMenu.uxml"` |
 | **`subjectDirAssetPath`** | Dossier contenant l'UXML sujet (format Unity). | `"Assets/MainMenu/ui"` |
 | **`subjectDirFullPath`** | Dossier contenant l'UXML sujet (format disque). | `"C:/Projects/Game/Assets/MainMenu/ui"` |
-| **`pageAssetPath`** | Chemin d'une `Page` UXML (sujet ou template/page enfant) au format Unity. | `"Assets/MainMenu/ui/pageTemplate/SectionAudio.uxml"` |
-| **`pageRelativeToSubjectPath`** | Chemin d'une `Page` UXML enfant relatif au dossier du sujet (`subjectDirAssetPath`). | `"pageTemplate/SectionAudio.uxml"` |
+| **`pageAssetPath`** | Chemin d'une `Page` UXML (sujet ou template/page enfant) au format Unity. | `"Assets/MainMenu/ui/pageTemplate/PageAudio.uxml"` |
+| **`pageRelativeToSubjectPath`** | Chemin d'une `Page` UXML enfant relatif au dossier du sujet (`subjectDirAssetPath`). | `"pageTemplate/PageAudio.uxml"` |
 | **`pageOutputDirAssetPath`** | Dossier de destination des fichiers générés pour cette `Page`. | `"Assets/MainMenu/ui/Generated"` *(ou `subjectDirAssetPath`)* |
 
 ---
@@ -35,21 +35,23 @@ Chaque variable de chemin ou d'identifiant suit la structure :
 
 Chaque `Page` UXML possède un élément racine (`VisualElement` ou template) dont le nom sert de base nominale (`pageBaseName`) pour générer ses fichiers.
 
-### A. Extraction et traitement des noms en `Section...`
-Dans l'UXML, les blocs ou templates nommés avec le préfixe **`Section`** (ex. `name="SectionRootBackground"`, `name="SectionAudio"`, `<ui:Template name="SectionVideo" .../>`) servent de repère structurel de `Page`.
+### A. Extraction et traitement des noms en `Page...`
+Dans l'UXML, les blocs ou templates nommés avec le préfixe **`Page`** (ex. `name="PageRootBackground"`, `name="PageAudio"`, `<ui:Template name="PageVideo" .../>`) servent de repère structurel de `Page`.
 
-* **`rawElementName`** : Nom brut lu dans l'UXML (ex. `"SectionRootBackground"`, `"SectionAudio"`, ou `"login-panel"`).
-* **`strippedSectionName`** : Nom après retrait du préfixe `Section` lorsqu'il est présent au début du nom (ex. `"SectionRootBackground"` $\rightarrow$ `"RootBackground"`, `"SectionAudio"` $\rightarrow$ `"Audio"`).
-* **`pageBaseName`** *(remplace `mvcBaseName` / `baseName`)* : Nom normalisé en `PascalCase` servant de racine aux fichiers et classes générés pour cette `Page` (ex. `"RootBackground"` ou `"Audio"`).
+* **`rawElementName`** : Nom brut lu dans l'UXML (ex. `"PageRootBackground"`, `"PageAudio"`, ou `"login-panel"`).
+* **`cleanedPageName`** : Nom après retrait du préfixe `Page` lorsqu'il est présent au début du nom (ex. `"PageRootBackground"` $\rightarrow$ `"RootBackground"`, `"PageAudio"` $\rightarrow$ `"Audio"`).
+* when a child/template is named it should be named in pascalcase with the suffix Page for ex if the name of the element is citronelle it should be Pagecitronelle
+(fot the input named them however you want it doesn't matter  ) 
+named  
   * *Lien avec le reste de la doc :*
-    * En **Section 1**, `Page` désigne l'UXML qui pilote la génération des fichiers, `Root` correspond à l'élément racine de cette `Page` (`SectionRootBackground` $\rightarrow$ `RootBackground`), et `Output` désigne les fichiers produits pour cette `Page`.
-    * En **Section 2**, un template comme `SectionAudio` est une `Page` enfant (`pageAssetPath` = `"Assets/MainMenu/ui/pageTemplate/SectionAudio.uxml"`), repérée par son chemin relatif au sujet (`pageRelativeToSubjectPath` = `"pageTemplate/SectionAudio.uxml"`).
+    * En **Page 1**, `Page` désigne l'UXML qui pilote la génération des fichiers, `Root` correspond à l'élément racine de cette `Page` (`PageRootBackground` $\rightarrow$ `RootBackground`), et `Output` désigne les fichiers produits pour cette `Page`.
+    * En **Page 2**, un template comme `PageAudio` est une `Page` enfant (`pageAssetPath` = `"Assets/MainMenu/ui/pageTemplate/PageAudio.uxml"`), repérée par son chemin relatif au sujet (`pageRelativeToSubjectPath` = `"pageTemplate/PageAudio.uxml"`).
 
 ### B. Noms de classes C# (`ClassName`)
 * **Formattage** : `{pageBaseName}{RoleSuffix}` en `PascalCase` (le suffixe correspond au rôle réel : `Controller`, `View`, `Data` ou `Model`).
-* **`controllerClassName`** : `RootBackgroundController` *(ex. héritant de `IUISectionController` ; porte aussi la logique/état modèle quand le contrôleur fait office de modèle)*
-* **`viewClassName`** : `RootBackgroundView`
-* **`dataClassName`** *(ou `modelClassName`)* : `RootBackgroundData` *(ou `RootBackgroundModel`)*
+* **`controllerPageName`** : `RootBackgroundController` *(ex. héritant de `IUIPageController` ; porte aussi la logique/état modèle quand le contrôleur fait office de modèle)*
+* **`viewPageName`** : `RootBackgroundView`
+* **`dataPageName`** * : `RootBackgroundData` *(ou `RootBackgroundModel`)*
 
 ### C. Noms de fichiers (`FileName`)
 * **Formattage** : `{pageBaseName}.{Role}.{Modifiability}.Generated.cs` (ou `{ClassName}.cs` selon le modèle choisi).
@@ -69,10 +71,10 @@ Dans l'UXML, les blocs ou templates nommés avec le préfixe **`Section`** (ex. 
 
 | Type d'élément | Convention de casse | Exemple |
 | :--- | :--- | :--- |
-| **Variables locales / paramètres** | `camelCase` | `subjectDirAssetPath`, `strippedSectionName`, `pageBaseName` |
+| **Variables locales / paramètres** | `camelCase` | `subjectDirAssetPath`, `strippedPageName`, `pageBaseName` |
 | **Propriétés publiques / Champs publics** | `PascalCase` | `SubjectAssetPath`, `PageBaseName` |
 | **Champs privés** | `_camelCase` | `_subjectDirFullPath` |
-| **Nom de `VisualElement` / `Template` (UXML)** | `PascalCase` (`Section...`) ou `kebab-case` | `name="SectionRootBackground"` $\rightarrow$ `pageBaseName` = `RootBackground` |
+| **Nom de `VisualElement` / `Template` (UXML)** | `PascalCase` (`Page...`) ou `kebab-case` | `name="PageRootBackground"` $\rightarrow$ `pageBaseName` = `RootBackground` |
 | **Classes C#** | `PascalCase` + rôle | `RootBackgroundController`, `RootBackgroundView`, `RootBackgroundData` |
 | **Fichiers générés** | `{pageBaseName}.{Role}...Generated.cs` | `RootBackground.Controller.Modifiable.Generated.cs` |
 | **Chemins Unity (`AssetPath`)** | Séparateur `/` obligatoire | `"Assets/MainMenu/ui/RootBackground.Controller.Modifiable.Generated.cs"` |

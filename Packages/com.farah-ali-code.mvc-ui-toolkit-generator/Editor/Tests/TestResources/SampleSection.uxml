@@ -1,7 +1,7 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements">
-    <ui:VisualElement name="SectionSample">
-        <ui:DropdownField name="QualityPresetDropdown" label="Quality" />
-        <ui:Slider name="MasterVolumeSlider" low-value="0" high-value="1" />
-        <ui:Button name="ApplyButton" text="Apply" />
-    </ui:VisualElement>
-</ui:UXML>
+    <ui:UXML xmlns:ui="UnityEngine.UIElements">
+        <ui:VisualElement name="SectionSample">
+            <ui:DropdownField name="QualityPresetDropdown" label="Quality" />
+            <ui:Slider name="MasterVolumeSlider" low-value="0" high-value="1" />
+            <ui:Button name="ApplyButton" text="Apply" />
+        </ui:VisualElement>
+    </ui:UXML>
