@@ -159,8 +159,6 @@ namespace UxmlMvcGeneratorNs
         }
 
         
-
-        
         private void ProcessCurrentTarget(VisualElement rootVisualElementOfPage)
         {
             if(isRootUxml){
