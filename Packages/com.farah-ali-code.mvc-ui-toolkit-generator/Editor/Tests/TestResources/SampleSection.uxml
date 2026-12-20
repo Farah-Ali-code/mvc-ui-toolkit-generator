@@ -1,7 +1,9 @@
-    <ui:UXML xmlns:ui="UnityEngine.UIElements">
-        <ui:VisualElement name="SectionSample">
-            <ui:DropdownField name="QualityPresetDropdown" label="Quality" />
-            <ui:Slider name="MasterVolumeSlider" low-value="0" high-value="1" />
-            <ui:Button name="ApplyButton" text="Apply" />
-        </ui:VisualElement>
-    </ui:UXML>
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:Template name="label" src="project://database/Packages/com.farah-ali-code.mvc-ui-toolkit-generator/Editor/Tests/TestResources/pageTemplate/label.uxml?fileID=9197481963319205126&amp;guid=c897b04a08706444b8db6200d4f14623&amp;type=3#label"/>
+    <ui:VisualElement name="SectionSample">
+        <ui:DropdownField name="QualityPresetDropdown" label="Quality"/>
+        <ui:Slider name="MasterVolumeSlider" low-value="0" high-value="1"/>
+        <ui:Button name="ApplyButton" text="Apply"/>
+        <ui:Instance template="label" name="label"/>
+    </ui:VisualElement>
+</ui:UXML>

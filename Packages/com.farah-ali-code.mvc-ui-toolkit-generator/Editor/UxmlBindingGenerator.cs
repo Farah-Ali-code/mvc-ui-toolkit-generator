@@ -446,7 +446,7 @@ namespace UxmlMvcGeneratorNs
                     string sectionName = NamingConventionHelpers.ExtractSectionName(templateContainer.name);
                     string controllerName = sectionName + MvcType.Controller.ToString();
                     childDeclaration.AppendLine($"public {controllerName} child{controllerName};");
-                    childInstantiation.AppendLine($"child{controllerName}  = new {controllerName}(nameToRootChildVisualElement[\"{templateContainer.name}\"]);");
+                    childInstantiation.AppendLine($"child{controllerName}  = {controllerName}.GetOrCreate(nameToRootChildVisualElement[\"{templateContainer.name}\"]);");
                     childArray.AppendLine($"_childControllers.Add(\"{templateContainer.name}\", child{controllerName});");
                 }
             }
@@ -478,17 +478,38 @@ namespace UxmlMvcGeneratorNs
                 private const string PrefsKey = ""rootUxmlPathFromRootUxml"";
                 {childDeclaration}
 
+                public static {controllerCleanedPageName} Instance {{ get; private set; }}
+
+                private {controllerCleanedPageName}() {{}}
+
                 private Dictionary<string, IUISectionController>  _childControllers = new Dictionary<string, IUISectionController>();
 
 
-                public {NamingConventionHelpers.GetChildControllerTypeName(cleanedPageName)}(VisualElement rootVisualElement)
+                public static {controllerCleanedPageName} GetOrCreate(VisualElement rootVisualElement)
                 {{
-                    _view = new {NamingConventionHelpers.GetChildViewTypeName(cleanedPageName)}();
+                    if (Instance != null)
+                        return Instance;
+
+                    var controller = new {controllerCleanedPageName}();
+                    controller.Initialize(rootVisualElement);
+                    Instance = controller;
+                    return Instance;
+                }}
+
+                private void Initialize(VisualElement rootVisualElement)
+                {{
+                    _view = new {viewCleanedPageName}();
                     _view.SetController(this);
                     _view.Bind(rootVisualElement);
+
+                    _data = new {dataCleanedPageName}();
+
                     initAndCreateChildren(rootVisualElement);
-                    _data = new {NamingConventionHelpers.GetChildDataTypeName(cleanedPageName)}();
+                    HideAllChildren();
+                    Show();
+                    Load(true);
                 }}
+    
 
                 public void initAndCreateChildren(VisualElement rootElement){{
                 Dictionary<string,VisualElement> nameToRootChildVisualElement =new System.Collections.Generic.Dictionary<string, VisualElement>();
@@ -622,7 +643,8 @@ namespace UxmlMvcGeneratorNs
                     }}
 
                     // init controller and data and view of root uxml
-                    rootControllerClass = new {NamingConventionHelpers.GetChildControllerTypeName(cleanedPageName )}(rootUxml.rootVisualElement);
+                    
+                    rootControllerClass = {NamingConventionHelpers.GetChildControllerTypeName(cleanedPageName )}.GetOrCreate(rootUxml.rootVisualElement);
                 }}
 
                 public void OnToggleMenu(InputAction.CallbackContext context){{

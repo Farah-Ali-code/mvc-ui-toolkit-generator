@@ -36,7 +36,7 @@ public AccessibilityController childAccessibilityController;
         }
 
         public void initAndCreateChildren(VisualElement rootElement){
-         Dictionary<string,VisualElement> nameToRootChildVisualElement =new System.Collections.Generic.Dictionary<string, VisualElement>();
+        Dictionary<string,VisualElement> nameToRootChildVisualElement =new System.Collections.Generic.Dictionary<string, VisualElement>();
             foreach (VisualElement element in _view.root.Query<TemplateContainer>().ToList())
             { 
                 if (element is TemplateContainer templateContainer)
@@ -45,10 +45,10 @@ public AccessibilityController childAccessibilityController;
                 }
             }
             childVideoController  = new VideoController(nameToRootChildVisualElement["SectionVideo"]);
-childGraphicsController  = new GraphicsController(nameToRootChildVisualElement["SectionGraphics"]);
-childAudioController  = new AudioController(nameToRootChildVisualElement["SectionAudio"]);
-childControlsController  = new ControlsController(nameToRootChildVisualElement["SectionControls"]);
-childAccessibilityController  = new AccessibilityController(nameToRootChildVisualElement["SectionAccessibility"]);
+            childGraphicsController  = new GraphicsController(nameToRootChildVisualElement["SectionGraphics"]);
+            childAudioController  = new AudioController(nameToRootChildVisualElement["SectionAudio"]);
+            childControlsController  = new ControlsController(nameToRootChildVisualElement["SectionControls"]);
+            childAccessibilityController  = new AccessibilityController(nameToRootChildVisualElement["SectionAccessibility"]);
 
 
             _childControllers.Add("SectionVideo", childVideoController);
